@@ -64,6 +64,7 @@ uses
   SysUtils,
 {$ELSE}
   System.SysUtils,
+  System.Generics.Defaults,
   System.RegularExpressions,
 {$ENDIF}
   Horse.Core.RouterTree.NextCaller;
@@ -119,7 +120,15 @@ end;
 constructor THorseRouterTree.Create;
 begin
   FMiddleware := TList<THorseCallback>.Create;
+  // Case-insensitive literal route matching: keys are compared without regard to
+  // case so paths resolve regardless of the casing the caller used. Path params
+  // are captured from the live request segment (see TNextCaller.Init) so their
+  // original case is preserved.
+{$IF DEFINED(FPC)}
   FRoute := TObjectDictionary<string, THorseRouterTree>.Create([doOwnsValues]);
+{$ELSE}
+  FRoute := TObjectDictionary<string, THorseRouterTree>.Create([doOwnsValues], TIStringComparer.Ordinal);
+{$ENDIF}
   FRegexedKeys := TList<string>.Create;
   FCallBack := TObjectDictionary < TMethodType, TList < THorseCallback >>.Create([doOwnsValues]);
   FPrefix := '';
@@ -245,7 +254,7 @@ begin
   Result := False;
   if (Length(APaths) <= AIndex) then
     Exit(False);
-  if (Length(APaths) - 1 = AIndex) and ((APaths[AIndex] = FPart) or (FIsParamsKey)) then
+  if (Length(APaths) - 1 = AIndex) and (SameText(APaths[AIndex], FPart) or (FIsParamsKey)) then
     Exit(FCallBack.ContainsKey(AMethod) or (AMethod = mtAny));
 
 {$IFNDEF FPC}
